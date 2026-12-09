@@ -12,16 +12,10 @@ public class DeviceService {
         return deviceRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Appareil inconnu : " + id));
     }
     public List<Device> findByType(DeviceType type) { return deviceRepository.findByDeviceType(type); }
-    public List<Device> findByStatus(DeviceStatus status) { return deviceRepository.findByStatus(status); }
     public Device save(Device device) { return deviceRepository.save(device); }
     public Device updateStatus(Long id, DeviceStatus newStatus) {
         Device device = findById(id);
         device.setStatus(newStatus);
-        return deviceRepository.save(device);
-    }
-    public Device updateParameter(Long id, double newParameter) {
-        Device device = findById(id);
-        device.setParameter1(newParameter);
         return deviceRepository.save(device);
     }
 }

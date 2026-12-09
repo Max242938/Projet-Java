@@ -3,31 +3,27 @@ import be.umons.projetjava.domain.*;
 import be.umons.projetjava.service.*;
 import java.time.LocalDate;
 import java.util.Random;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 @Component
 @Order(1)
-@ConditionalOnProperty(name = "smarthome.simulator.enabled", havingValue = "true", matchIfMissing = true)
+@Profile("!test")
 public class DeviceSimulator implements CommandLineRunner {
     private final DeviceService deviceService;
     private final DeviceEventService eventService;
     private final Random random = new Random();
-    @Value("${smarthome.simulator.loop-enabled:true}") private boolean loopEnabled;
-    @Value("${smarthome.simulator.interval-ms:10000}") private long intervalMs;
     public DeviceSimulator(DeviceService deviceService, DeviceEventService eventService) {
         this.deviceService = deviceService;
         this.eventService = eventService;
     }
     @Override public void run(String... args) {
-        System.out.println("\n=== [SIMULATEUR] Initialisation et simulation d'evenements ===");
+        System.out.println("\n[Simulateur] Initialisation des appareils et simulation...");
         if (deviceService.findAll().isEmpty()) {
             deviceService.save(new CameraDevice("Camera Entree", DeviceStatus.ACTIVE, LocalDate.now(), 50.0, 0.0));
             deviceService.save(new ThermometerDevice("Thermometre Salon", DeviceStatus.ACTIVE, LocalDate.now(), 25.0, 20.0));
             deviceService.save(new CameraDevice("Camera Garage", DeviceStatus.MAINTENANCE, LocalDate.now(), 40.0, 0.0));
-            System.out.println("[SIMULATEUR] 3 appareils crees en base de donnees.");
         }
         Device activeCamera = null, activeThermometer = null;
         for (Device device : deviceService.findAll()) {
@@ -46,14 +42,13 @@ public class DeviceSimulator implements CommandLineRunner {
             sendAndPrint(new DeviceMessage(activeThermometer.getId(), 23.5, "Hausse rapide de la temperature"));
             sendAndPrint(new DeviceMessage(activeThermometer.getId(), 31.0, "Surchauffe detectee dans le salon !"));
         }
-        System.out.println("=== [SIMULATEUR] Fin de la simulation initiale ===\n");
-        if (loopEnabled) startBackgroundLoop(activeCamera, activeThermometer); // meme principe que MainSimulator (Exo 31)
+        startBackgroundLoop(activeCamera, activeThermometer);
     }
     private void startBackgroundLoop(Device camera, Device thermometer) {
         Thread simulatorThread = new Thread(() -> {
             while (true) {
                 try {
-                    Thread.sleep(intervalMs);
+                    Thread.sleep(10000);
                     if (camera != null && deviceService.findById(camera.getId()).getStatus() == DeviceStatus.ACTIVE) {
                         double motion = Math.round((10.0 + random.nextDouble() * 85.0) * 100.0) / 100.0;
                         eventService.process(new DeviceMessage(camera.getId(), motion, null));
@@ -65,7 +60,9 @@ public class DeviceSimulator implements CommandLineRunner {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     break;
-                } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    System.err.println("Erreur simulateur : " + e.getMessage());
+                }
             }
         }, "device-simulator");
         simulatorThread.setDaemon(true);
@@ -73,7 +70,7 @@ public class DeviceSimulator implements CommandLineRunner {
     }
     private void sendAndPrint(DeviceMessage message) {
         DeviceEvent event = eventService.process(message);
-        if (event == null) System.out.println("[SIMULATEUR] Mesure recue (appareil=" + message.getDeviceId() + ", valeur=" + message.getValue() + ") -> Situation normale.");
-        else System.out.println("[SIMULATEUR] Evenement genere -> " + event.getEventType() + " (appareil=" + event.getDeviceId() + ", valeur=" + event.getValue() + ")");
+        if (event == null) System.out.println("[Simulateur] Mesure recue (appareil=" + message.getDeviceId() + ", valeur=" + message.getValue() + ") -> normal.");
+        else System.out.println("[Simulateur] Evenement : " + event.getEventType() + " (appareil=" + event.getDeviceId() + ", valeur=" + event.getValue() + ")");
     }
 }

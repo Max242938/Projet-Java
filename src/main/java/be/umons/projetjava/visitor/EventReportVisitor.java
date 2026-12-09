@@ -1,5 +1,6 @@
 package be.umons.projetjava.visitor;
 import be.umons.projetjava.domain.*;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -7,15 +8,22 @@ import org.springframework.stereotype.Component;
 @Component
 public class EventReportVisitor implements DeviceVisitor {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+    private final PdfReportExporter pdfExporter;
+    private String title = "Rapport statistique des evenements";
+    private boolean exportPdf = true;
+    private Path lastPdfPath = null;
     private Map<Long, String> deviceNames = new LinkedHashMap<>();
     private int totalEvents = 0, tempCount = 0, motionCount = 0, intrusionCount = 0;
     private LocalDateTime firstEventDate = null, lastEventDate = null;
     private Map<EventType, Integer> countByType = new LinkedHashMap<>();
     private Map<Long, Integer> countByDevice = new LinkedHashMap<>();
     private double tempSum = 0.0, tempMin = 0.0, tempMax = 0.0, maxMotionValue = 0.0;
-    public EventReportVisitor() { reset(); }
-    @Override public String getTitle() { return "Rapport statistique des evenements"; }
-    @Override public void reset() {
+    public EventReportVisitor(PdfReportExporter pdfExporter) {
+        this.pdfExporter = pdfExporter;
+        open();
+    }
+    @Override public void open() {
+        lastPdfPath = null;
         deviceNames = new LinkedHashMap<>();
         totalEvents = 0; tempCount = 0; motionCount = 0; intrusionCount = 0;
         firstEventDate = null; lastEventDate = null;
@@ -53,6 +61,15 @@ public class EventReportVisitor implements DeviceVisitor {
             if (val != null && val > maxMotionValue) maxMotionValue = val;
         }
     }
+    @Override public void close() {
+        if (exportPdf) lastPdfPath = pdfExporter.exportToPdf("eventReportVisitor", title, getReportText());
+    }
+    @Override public void setParameter(String key, String value) {
+        if ("title".equalsIgnoreCase(key)) this.title = value;
+        else if ("exportPdf".equalsIgnoreCase(key)) this.exportPdf = Boolean.parseBoolean(value);
+    }
+    @Override public String getTitle() { return title; }
+    @Override public Path getLastPdfPath() { return lastPdfPath; }
     @Override public String getReportText() {
         StringBuilder sb = new StringBuilder();
         if (firstEventDate != null && lastEventDate != null) {

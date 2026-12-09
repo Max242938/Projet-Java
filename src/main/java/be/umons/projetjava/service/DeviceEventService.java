@@ -19,10 +19,8 @@ public class DeviceEventService {
     }
     @Transactional
     public DeviceEvent process(DeviceMessage msg) {
-        if (msg == null || msg.getDeviceId() == null) throw new IllegalArgumentException("Le message et l'identifiant de l'appareil sont obligatoires");
-        if (msg.getValue() == null) throw new IllegalArgumentException("La valeur mesuree est obligatoire");
         Device device = deviceRepository.findById(msg.getDeviceId()).orElseThrow(() -> new IllegalArgumentException("Appareil inconnu : " + msg.getDeviceId()));
-        if (device.getStatus() != DeviceStatus.ACTIVE) throw new IllegalStateException("Appareil non actif (" + device.getStatus() + ") : " + device.getName());
+        if (device.getStatus() != DeviceStatus.ACTIVE) return null;
         EventType eventType = null;
         String defaultMessage = null;
         if (device.getDeviceType() == DeviceType.CAMERA) {
@@ -55,6 +53,4 @@ public class DeviceEventService {
     }
     public List<DeviceEvent> findAllEvents() { return eventRepository.findAll(); }
     public List<DeviceEvent> findByDeviceId(Long deviceId) { return eventRepository.findByDeviceId(deviceId); }
-    public List<DeviceEvent> findByEventType(EventType eventType) { return eventRepository.findByEventType(eventType); }
-    public List<DeviceEvent> findByPeriod(LocalDateTime from, LocalDateTime to) { return eventRepository.findByTimestampBetween(from, to); }
 }

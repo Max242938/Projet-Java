@@ -1,14 +1,20 @@
 package be.umons.projetjava.visitor;
 import be.umons.projetjava.domain.*;
+import java.nio.file.Path;
 import org.springframework.stereotype.Component;
 @Component
 public class DeviceStatusVisitor implements DeviceVisitor {
+    private final PdfReportExporter pdfExporter;
+    private String title = "Rapport d'etat des appareils";
+    private boolean exportPdf = true;
+    private Path lastPdfPath = null;
     private StringBuilder details = new StringBuilder();
     private int totalDevices = 0, activeCount = 0, inactiveCount = 0, maintenanceCount = 0;
-    @Override public String getTitle() { return "Rapport d'etat des appareils"; }
-    @Override public void reset() {
+    public DeviceStatusVisitor(PdfReportExporter pdfExporter) { this.pdfExporter = pdfExporter; }
+    @Override public void open() {
         details = new StringBuilder();
         totalDevices = 0; activeCount = 0; inactiveCount = 0; maintenanceCount = 0;
+        lastPdfPath = null;
     }
     private void countStatus(DeviceStatus status) {
         totalDevices++;
@@ -30,6 +36,15 @@ public class DeviceStatusVisitor implements DeviceVisitor {
                 .append(" | Temperature=").append(thermometer.getCurrentTemperature()).append(" C\n");
     }
     @Override public void visit(DeviceEvent event) {}
+    @Override public void close() {
+        if (exportPdf) lastPdfPath = pdfExporter.exportToPdf("deviceStatusVisitor", title, getReportText());
+    }
+    @Override public void setParameter(String key, String value) {
+        if ("title".equalsIgnoreCase(key)) this.title = value;
+        else if ("exportPdf".equalsIgnoreCase(key)) this.exportPdf = Boolean.parseBoolean(value);
+    }
+    @Override public String getTitle() { return title; }
+    @Override public Path getLastPdfPath() { return lastPdfPath; }
     @Override public String getReportText() {
         StringBuilder report = new StringBuilder();
         report.append("Total appareils inspectes : ").append(totalDevices).append("\n")
