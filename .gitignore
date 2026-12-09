@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Generated runtime files (Smart Home) ###
+data/
+logs/
+reports/
+hs_err_pid*.log
+replay_pid*.log
+
