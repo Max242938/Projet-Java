@@ -69,7 +69,7 @@ public class UserCommandRunner implements CommandLineRunner {
         Double value = Double.parseDouble(scanner.nextLine().trim());
         System.out.print("Message facultatif : ");
         DeviceEvent event = eventService.process(new DeviceMessage(deviceId, value, scanner.nextLine().trim()));
-        System.out.println(event == null ? "Situation normale (aucun evenement)." : "Evenement cree : " + event);
+        System.out.println(event == null ? "Aucun evenement cree (mesure normale ou appareil non actif)." : "Evenement cree : " + event);
     }
     private void changeDeviceStatus(Scanner scanner) {
         listDevices();

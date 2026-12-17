@@ -33,6 +33,8 @@ class SmartHomeServiceTests {
         observerManager.attach("emailObserver");
         observerManager.attach("alarmObserver");
         observerManager.attach("logObserver");
+        observerManager.configureObserver("emailObserver", "recipient", "admin@smarthome.local");
+        visitorManager.configureVisitor("eventReportVisitor", "title", "Rapport statistique des evenements");
     }
     @Test void testCreateAndFindDevices() {
         deviceService.save(new CameraDevice("Camera Test", DeviceStatus.ACTIVE, LocalDate.now(), 50.0, 0.0));
@@ -50,7 +52,11 @@ class SmartHomeServiceTests {
         assertEquals(EventType.INTRUSION_DETECTED, eventService.process(new DeviceMessage(camera.getId(), 90.0, null)).getEventType());
         assertEquals(EventType.TEMPERATURE_CHANGED, eventService.process(new DeviceMessage(thermo.getId(), 23.0, null)).getEventType());
         assertEquals(EventType.TEMPERATURE_ABNORMAL, eventService.process(new DeviceMessage(thermo.getId(), 30.0, null)).getEventType());
+        DeviceEvent coldEvent = eventService.process(new DeviceMessage(thermo.getId(), 3.0, null));
+        assertEquals(EventType.TEMPERATURE_ABNORMAL, coldEvent.getEventType());
+        assertTrue(coldEvent.getMessage().contains("seuil min=5.0 C"));
         assertNull(eventService.process(new DeviceMessage(inactiveCam.getId(), 80.0, null)));
+        assertThrows(IllegalArgumentException.class, () -> eventService.process(new DeviceMessage(camera.getId(), null, null)));
     }
     @Test void testObserverAttachAndDetach() {
         observerManager.detach("emailObserver");
@@ -74,6 +80,7 @@ class SmartHomeServiceTests {
         eventService.process(new DeviceMessage(thermo.getId(), 29.0, "Surchauffe"));
         DeviceVisitor singleStatus = visitorManager.accept("deviceStatusVisitor", camera.getId());
         assertTrue(singleStatus.getReportText().contains("Camera Salon") && !singleStatus.getReportText().contains("Thermometre Chambre"));
+        if (singleStatus.getLastPdfPath() != null) Files.deleteIfExists(singleStatus.getLastPdfPath());
         visitorManager.configureVisitor("eventReportVisitor", "title", "Rapport Personnalise");
         DeviceVisitor reportVisitor = visitorManager.accept("eventReportVisitor");
         assertEquals("Rapport Personnalise", reportVisitor.getTitle());
@@ -83,5 +90,6 @@ class SmartHomeServiceTests {
         Path pdfPath = reportVisitor.getLastPdfPath();
         assertNotNull(pdfPath);
         assertTrue(Files.exists(pdfPath) && Files.size(pdfPath) > 0);
+        Files.deleteIfExists(pdfPath);
     }
 }

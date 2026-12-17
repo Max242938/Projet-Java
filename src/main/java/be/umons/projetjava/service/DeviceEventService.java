@@ -19,6 +19,9 @@ public class DeviceEventService {
     }
     @Transactional
     public DeviceEvent process(DeviceMessage msg) {
+        if (msg == null || msg.getDeviceId() == null || msg.getValue() == null) {
+            throw new IllegalArgumentException("deviceId et value sont obligatoires");
+        }
         Device device = deviceRepository.findById(msg.getDeviceId()).orElseThrow(() -> new IllegalArgumentException("Appareil inconnu : " + msg.getDeviceId()));
         if (device.getStatus() != DeviceStatus.ACTIVE) return null;
         EventType eventType = null;
@@ -34,9 +37,12 @@ public class DeviceEventService {
             }
         } else if (device.getDeviceType() == DeviceType.THERMOMETER) {
             double threshold = device.getParameter1(), previousTemp = device.getMeasurement1(), newTemp = msg.getValue();
-            if (newTemp > threshold || newTemp < 5.0) {
+            if (newTemp > threshold) {
                 eventType = EventType.TEMPERATURE_ABNORMAL;
                 defaultMessage = "Temperature anormale : " + newTemp + " C (seuil max=" + threshold + " C)";
+            } else if (newTemp < 5.0) {
+                eventType = EventType.TEMPERATURE_ABNORMAL;
+                defaultMessage = "Temperature anormale : " + newTemp + " C (seuil min=5.0 C)";
             } else if (Math.abs(newTemp - previousTemp) >= 2.0) {
                 eventType = EventType.TEMPERATURE_CHANGED;
                 defaultMessage = "Variation de temperature importante : " + previousTemp + " C -> " + newTemp + " C";

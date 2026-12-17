@@ -19,43 +19,34 @@ public class DeviceSimulator implements CommandLineRunner {
         this.eventService = eventService;
     }
     @Override public void run(String... args) {
-        System.out.println("\n[Simulateur] Initialisation des appareils et simulation...");
         if (deviceService.findAll().isEmpty()) {
-            deviceService.save(new CameraDevice("Camera Entree", DeviceStatus.ACTIVE, LocalDate.now(), 50.0, 0.0));
-            deviceService.save(new ThermometerDevice("Thermometre Salon", DeviceStatus.ACTIVE, LocalDate.now(), 25.0, 20.0));
+            System.out.println("\n[Simulateur] Initialisation des appareils et simulation...");
+            Device camera = deviceService.save(new CameraDevice("Camera Entree", DeviceStatus.ACTIVE, LocalDate.now(), 50.0, 0.0));
+            Device thermo = deviceService.save(new ThermometerDevice("Thermometre Salon", DeviceStatus.ACTIVE, LocalDate.now(), 25.0, 20.0));
             deviceService.save(new CameraDevice("Camera Garage", DeviceStatus.MAINTENANCE, LocalDate.now(), 40.0, 0.0));
+            sendAndPrint(new DeviceMessage(camera.getId(), 20.0, "Passage normal devant l'entree"));
+            sendAndPrint(new DeviceMessage(camera.getId(), 60.0, "Mouvement suspect devant l'entree"));
+            sendAndPrint(new DeviceMessage(camera.getId(), 85.0, "Intrusion detectee a l'entree !"));
+            sendAndPrint(new DeviceMessage(thermo.getId(), 20.5, "Temperature ambiante normale"));
+            sendAndPrint(new DeviceMessage(thermo.getId(), 23.5, "Hausse rapide de la temperature"));
+            sendAndPrint(new DeviceMessage(thermo.getId(), 31.0, "Surchauffe detectee dans le salon !"));
         }
-        Device activeCamera = null, activeThermometer = null;
-        for (Device device : deviceService.findAll()) {
-            if (device.getStatus() == DeviceStatus.ACTIVE) {
-                if (device.getDeviceType() == DeviceType.CAMERA && activeCamera == null) activeCamera = device;
-                else if (device.getDeviceType() == DeviceType.THERMOMETER && activeThermometer == null) activeThermometer = device;
-            }
-        }
-        if (activeCamera != null) {
-            sendAndPrint(new DeviceMessage(activeCamera.getId(), 20.0, "Passage normal devant l'entree"));
-            sendAndPrint(new DeviceMessage(activeCamera.getId(), 60.0, "Mouvement suspect devant l'entree"));
-            sendAndPrint(new DeviceMessage(activeCamera.getId(), 85.0, "Intrusion detectee a l'entree !"));
-        }
-        if (activeThermometer != null) {
-            sendAndPrint(new DeviceMessage(activeThermometer.getId(), 20.5, "Temperature ambiante normale"));
-            sendAndPrint(new DeviceMessage(activeThermometer.getId(), 23.5, "Hausse rapide de la temperature"));
-            sendAndPrint(new DeviceMessage(activeThermometer.getId(), 31.0, "Surchauffe detectee dans le salon !"));
-        }
-        startBackgroundLoop(activeCamera, activeThermometer);
+        startBackgroundLoop();
     }
-    private void startBackgroundLoop(Device camera, Device thermometer) {
+    private void startBackgroundLoop() {
         Thread simulatorThread = new Thread(() -> {
             while (true) {
                 try {
                     Thread.sleep(10000);
-                    if (camera != null && deviceService.findById(camera.getId()).getStatus() == DeviceStatus.ACTIVE) {
-                        double motion = Math.round((10.0 + random.nextDouble() * 85.0) * 100.0) / 100.0;
-                        eventService.process(new DeviceMessage(camera.getId(), motion, null));
-                    }
-                    if (thermometer != null && deviceService.findById(thermometer.getId()).getStatus() == DeviceStatus.ACTIVE) {
-                        double temp = Math.round((15.0 + random.nextDouble() * 16.0) * 100.0) / 100.0;
-                        eventService.process(new DeviceMessage(thermometer.getId(), temp, null));
+                    for (Device device : deviceService.findAll()) {
+                        if (device.getStatus() != DeviceStatus.ACTIVE) continue;
+                        if (device.getDeviceType() == DeviceType.CAMERA) {
+                            double motion = Math.round((10.0 + random.nextDouble() * 85.0) * 100.0) / 100.0;
+                            eventService.process(new DeviceMessage(device.getId(), motion, null));
+                        } else if (device.getDeviceType() == DeviceType.THERMOMETER) {
+                            double temp = Math.round((15.0 + random.nextDouble() * 16.0) * 100.0) / 100.0;
+                            eventService.process(new DeviceMessage(device.getId(), temp, null));
+                        }
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();

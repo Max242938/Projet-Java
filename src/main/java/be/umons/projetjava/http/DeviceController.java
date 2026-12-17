@@ -4,6 +4,7 @@ import be.umons.projetjava.observer.ObserverManager;
 import be.umons.projetjava.service.*;
 import be.umons.projetjava.visitor.*;
 import java.util.*;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/devices")
@@ -42,4 +43,6 @@ public class DeviceController {
         response.put("report", visitor.getReportText());
         return response;
     }
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> handleBadRequest(IllegalArgumentException ex) { return ResponseEntity.badRequest().body(ex.getMessage()); }
 }
